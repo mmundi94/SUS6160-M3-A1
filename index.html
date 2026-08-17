@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Operational and Financial Risk Simulator</title>
+<style>
+  :root{
+    --bg:#E9EDF4;
+    --surface:#FFFFFF;
+    --ink:#17202E;
+    --muted:#5E6B7E;
+    --line:#DBE2EC;
+    --prod:#17A34A;
+    --cust:#2563EB;
+    --margin:#E08A00;
+    --liq:#0EA5B7;
+    --cont:#7C3AED;
+    --primary:#2B4BE0;
+    --danger:#E23A57;
+    --good:#17A34A;
+    --radius:18px;
+    --shadow:0 20px 46px -26px rgba(23,32,46,.5);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(720px 460px at -6% -8%, rgba(43,75,224,.18), transparent 60%),
+      radial-gradient(680px 440px at 106% -2%, rgba(124,58,237,.16), transparent 58%),
+      radial-gradient(700px 520px at 8% 118%, rgba(14,165,183,.16), transparent 60%),
+      radial-gradient(660px 520px at 100% 116%, rgba(23,163,74,.14), transparent 60%),
+      var(--bg);
+    min-height:100vh;line-height:1.6;-webkit-font-smoothing:antialiased;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.45;mix-blend-mode:multiply;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.4'/%3E%3C/svg%3E");
+  }
+  .page{position:relative;z-index:1;max-width:940px;margin:0 auto;padding:26px 18px 60px;}
+  .toprow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;}
+  .uni{font-size:13px;font-weight:800;letter-spacing:.03em;color:var(--ink);}
+  .uni b{color:var(--liq);}
+  .pill{display:inline-flex;align-items:center;gap:7px;background:linear-gradient(120deg,var(--primary),var(--cont));color:#fff;font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;padding:6px 13px;border-radius:999px;}
+  .hero{margin:2px 0 14px;}
+  .hero h1{font-size:26px;line-height:1.16;margin:0 0 4px;font-weight:800;}
+  .hero p{margin:0;font-size:14px;color:var(--muted);max-width:74ch;}
+  /* dashboard strip */
+  .dash{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:14px;}
+  .g{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 13px;box-shadow:var(--shadow);}
+  .g .gh{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:700;color:var(--muted);line-height:1.2;}
+  .g .gh .gi{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;color:#fff;flex-shrink:0;}
+  .g .val{font-size:22px;font-weight:800;margin:8px 0 6px;line-height:1;}
+  .g .bar{height:8px;border-radius:999px;background:#E7ECF3;overflow:hidden;}
+  .g .fill{height:100%;width:0;border-radius:999px;transition:width .5s ease;}
+  .g.prod .gi,.g.prod .fill{background:var(--prod);}
+  .g.cust .gi,.g.cust .fill{background:var(--cust);}
+  .g.margin .gi,.g.margin .fill{background:var(--margin);}
+  .g.liq .gi,.g.liq .fill{background:var(--liq);}
+  .g.cont .gi,.g.cont .fill{background:var(--cont);}
+  /* round tracker */
+  .rounds{display:flex;gap:6px;margin-bottom:14px;}
+  .rt{flex:1;padding:9px 10px;border-radius:11px;background:#DFE5EE;color:var(--muted);font-size:12px;font-weight:800;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px;}
+  .rt .rn{width:20px;height:20px;border-radius:6px;background:rgba(0,0,0,.08);display:grid;place-items:center;}
+  .rt.active{background:var(--primary);color:#fff;}
+  .rt.active .rn{background:rgba(255,255,255,.3);}
+  .rt.done{background:var(--good);color:#fff;}
+  .rt.done .rn{background:rgba(255,255,255,.3);}
+  /* card */
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;}
+  .chead{padding:18px 24px 0;}
+  .eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:6px 12px;border-radius:999px;background:#e9edfb;color:#2338b8;}
+  .eyebrow.r2{background:#e5f0fd;color:#1856b0;}
+  .eyebrow.r3{background:#e3f6f8;color:#0b7f8c;}
+  .cbody{padding:14px 24px 24px;}
+  .scenario{background:#f1f4f9;border:1px solid var(--line);border-left:5px solid var(--margin);border-radius:14px;padding:13px 16px;margin:0 0 16px;font-size:14.5px;}
+  .qtext{font-size:19px;font-weight:800;line-height:1.3;margin:0 0 14px;}
+  .opts{display:flex;flex-direction:column;gap:10px;}
+  button.opt{display:flex;align-items:flex-start;gap:12px;text-align:left;font-family:inherit;font-size:15px;font-weight:600;color:var(--ink);background:#fff;border:2px solid var(--line);border-radius:13px;padding:14px 15px;cursor:pointer;transition:.15s;width:100%;}
+  button.opt:hover:not(:disabled){border-color:var(--primary);transform:translateY(-1px);}
+  button.opt:disabled{cursor:default;opacity:1;}
+  button.opt:focus-visible{outline:3px solid var(--primary);outline-offset:2px;}
+  .mk{width:28px;height:28px;border-radius:8px;flex-shrink:0;display:grid;place-items:center;background:#eaeefc;color:var(--primary);font-weight:800;font-size:13px;}
+  .opt.chosen{border-color:var(--primary);background:#eef1fd;}
+  .opt.chosen .mk{background:var(--primary);color:#fff;}
+  .opt.dim{opacity:.5;}
+  .feedback{margin-top:16px;border-radius:14px;padding:15px 17px;font-size:14px;border:1px solid var(--line);border-left-width:5px;border-left-color:var(--primary);background:#f1f4f9;display:none;}
+  .feedback.show{display:block;}
+  .feedback .fh{font-weight:800;display:flex;align-items:center;gap:8px;margin-bottom:8px;color:#2338b8;}
+  .frow{display:flex;gap:9px;margin:4px 0;}
+  .frow b{flex:0 0 96px;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding-top:2px;}
+  .deltas{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px;}
+  .chip{font-size:12px;font-weight:800;border-radius:999px;padding:5px 11px;display:inline-flex;align-items:center;gap:5px;}
+  .chip.up{background:#e5f7ec;color:#0c7a3c;}
+  .chip.down{background:#fdeaef;color:#b02440;}
+  .chip.flat{background:#eef1f6;color:var(--muted);}
+  .actions{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:20px;flex-wrap:wrap;}
+  .hint{font-size:12.5px;color:var(--muted);}
+  .btn{font-family:inherit;font-weight:800;font-size:15px;border:none;border-radius:12px;padding:13px 22px;cursor:pointer;transition:.16s;color:#fff;background:linear-gradient(120deg,var(--primary),var(--cont));}
+  .btn:hover:not(:disabled){filter:brightness(1.06);transform:translateY(-1px);}
+  .btn:disabled{opacity:.4;cursor:not-allowed;}
+  .btn:focus-visible{outline:3px solid var(--ink);outline-offset:2px;}
+  .btn.ghost{background:#fff;color:var(--ink);border:2px solid var(--line);}
+  /* intro / result */
+  .il{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:10px;}
+  .il li{display:flex;gap:13px;align-items:flex-start;background:#f1f4f9;border:1px solid var(--line);border-radius:14px;padding:12px 15px;}
+  .il .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;color:#fff;flex-shrink:0;}
+  .il .i1{background:var(--prod);}.il .i2{background:var(--cust);}.il .i3{background:var(--liq);}
+  .il strong{display:block;font-size:15px;}.il span{font-size:13px;color:var(--muted);}
+  .note{margin-top:16px;font-size:13.5px;background:#eaf1fb;border:1px solid #cfe0f6;border-radius:13px;padding:12px 15px;color:#1a4f8a;}
+  .verdict{border-radius:16px;padding:20px;text-align:center;color:#fff;margin:6px 0 4px;}
+  .verdict.res{background:linear-gradient(120deg,var(--prod),var(--liq));}
+  .verdict.exp{background:linear-gradient(120deg,var(--margin),var(--cust));}
+  .verdict.risk{background:linear-gradient(120deg,var(--danger),var(--cont));}
+  .verdict .vt{font-size:22px;font-weight:800;margin:6px 0 4px;}
+  .verdict .vd{font-size:14px;opacity:.95;max-width:60ch;margin:0 auto;}
+  .obs{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:9px;}
+  .obs li{display:flex;gap:11px;align-items:flex-start;font-size:14.5px;background:#f1f4f9;border:1px solid var(--line);border-radius:12px;padding:11px 14px;}
+  .obs .od{width:26px;height:26px;border-radius:8px;background:var(--primary);color:#fff;display:grid;place-items:center;flex-shrink:0;}
+  @media (max-width:760px){
+    .dash{grid-template-columns:repeat(3,1fr);}
+    .rt .lbl{display:none;}
+  }
+  @media (max-width:560px){
+    .dash{grid-template-columns:repeat(2,1fr);}
+    .hero h1{font-size:22px;}.qtext{font-size:17.5px;}
+    .cbody,.chead{padding-left:18px;padding-right:18px;}
+    .actions{flex-direction:column-reverse;align-items:stretch;}.btn{width:100%;}
+    .frow b{flex-basis:80px;}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;}}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="toprow">
+    <span class="uni">Nexford <b>University</b></span>
+    <span class="pill" id="topPill">Practice Activity</span>
+  </div>
+  <div class="hero">
+    <h1>Operational and Financial Risk Simulator</h1>
+    <p>Manage a supply disruption at PrairieNorth Foods across three decisions. Watch the dashboard to see how each choice trades off between production, customers, margin, liquidity, and continuity.</p>
+  </div>
+  <div class="dash" id="dash" aria-label="Business dashboard"></div>
+  <div class="rounds" id="rounds"></div>
+  <main class="card" id="app" aria-live="polite"></main>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var I={
+    factory:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l6 4V9l6 4V6l6 3v12H3Z"/><path d="M7 21v-4M12 21v-4M17 21v-4"/></svg>',
+    cart:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.2 11.2a1 1 0 0 0 1 .8h8.6a1 1 0 0 0 1-.8L20 8H6"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg>',
+    chart:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 4-6"/></svg>',
+    droplet:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.5 6 10.5a6 6 0 0 1-12 0C6 9.5 12 3 12 3Z"/></svg>',
+    life:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="m5 5 4.2 4.2M14.8 14.8 19 19M19 5l-4.2 4.2M9.2 14.8 5 19"/></svg>',
+    rain:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15a4 4 0 0 1 .5-8 5 5 0 0 1 9.6 1.2A3.5 3.5 0 0 1 17 15H7Z"/><path d="M8 19l-1 2M12 19l-1 2M16 19l-1 2"/></svg>',
+    store:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16v11H4zM3 9l1.5-4h15L21 9M9 20v-6h6v6"/></svg>',
+    bank:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 12 4l9 6M5 10v8M19 10v8M9 10v8M15 10v8M3 21h18"/></svg>',
+    up:'<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+    down:'<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>',
+    flag:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4h13l-3 4 3 4H5"/></svg>',
+    dot:'<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><circle cx="12" cy="12" r="5"/></svg>',
+    gauge:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19a8 8 0 1 1 16 0"/><path d="M12 15 16 9"/></svg>'
+  };
+
+  var METERS=[
+    {key:"prod",label:"Production Availability",cls:"prod",icon:I.factory},
+    {key:"cust",label:"Customer Commitments",cls:"cust",icon:I.cart},
+    {key:"margin",label:"Margin Strength",cls:"margin",icon:I.chart},
+    {key:"liq",label:"Liquidity",cls:"liq",icon:I.droplet},
+    {key:"cont",label:"Continuity Readiness",cls:"cont",icon:I.life}
+  ];
+  var START={prod:78,cust:82,margin:72,liq:60,cont:66};
+
+  var ROUNDS=[
+    {eb:"r1",icon:I.rain,title:"Round 1 of 3 · Production Response",name:"Production",
+     scenario:"Severe weather has cut expected sweet corn supply by about 20%. Available volume is below plan, and a major customer contract needs consistent weekly deliveries. Replacement supply is available from another region at a higher cost.",
+     q:"How should PrairieNorth respond to the production shortfall?",
+     choices:[
+       {label:"Purchase most of the replacement supply immediately",
+        d:{prod:16,cust:6,margin:-14,liq:-20,cont:-10},
+        fb:{risk:"Addresses production risk by restoring most of the lost volume.",tradeoff:"Buys costly out-of-region supply, spending liquidity and squeezing margin.",res:"Protects output now, but leaves less financial capacity for another disruption."}},
+       {label:"Purchase only enough to protect priority customer commitments",
+        d:{prod:9,cust:2,margin:-6,liq:-9,cont:3},
+        fb:{risk:"Targets production risk where it matters most, protecting priority volume.",tradeoff:"Accepts small shortfalls on lower-priority orders to limit spending.",res:"Balances production needs with cash, keeping recovery capacity intact."}},
+       {label:"Reduce purchasing and accept larger delivery shortages",
+        d:{prod:1,cust:-18,margin:6,liq:7,cont:2},
+        fb:{risk:"Protects financial risk by holding cash instead of buying dear supply.",tradeoff:"Larger delivery shortages strain customer commitments and relationships.",res:"Preserves liquidity, but raises market and customer exposure."}}
+     ]},
+    {eb:"r2",icon:I.store,title:"Round 2 of 3 · Market and Customer Decision",name:"Market",
+     scenario:"Customers are watching delivery reliability, and replacement costs are pressuring margins. You must decide how to handle contracts and pricing.",
+     q:"How should PrairieNorth manage customer and pricing pressure?",
+     choices:[
+       {label:"Prioritize the major contracts that anchor weekly revenue",
+        d:{cust:8,margin:2,liq:-2,cont:4},
+        fb:{risk:"Protects the key contract that anchors weekly revenue.",tradeoff:"Smaller or lower-priority orders may receive less.",res:"Secures critical commitments that support continuity."}},
+       {label:"Renegotiate selected delivery volumes using flexible contracts",
+        d:{cust:-4,margin:6,liq:8,cont:8},
+        fb:{risk:"Uses flexible customer contracts to reduce the impact of the shortfall.",tradeoff:"Some customers accept reduced volume for now.",res:"Eases pressure on supply and cash while keeping relationships intact."}},
+       {label:"Pass part of the higher costs to customers through price",
+        d:{margin:12,cust:-10,liq:5,cont:2},
+        fb:{risk:"Defends margin against higher input costs by adjusting price.",tradeoff:"Higher prices can weaken demand and competitiveness, a market risk.",res:"Protects margin, but risks losing volume if customers resist."}},
+       {label:"Protect all lower-margin volume at full cost",
+        d:{cust:5,margin:-12,liq:-8,cont:-5},
+        fb:{risk:"Keeps serving every current order, including lower-margin ones.",tradeoff:"Spends margin and cash to protect business of limited value.",res:"Consumes resources on low-value volume, weakening capacity to recover."}}
+     ]},
+    {eb:"r3",icon:I.bank,title:"Round 3 of 3 · Financial and Continuity Decision",name:"Financial",
+     scenario:"You are already using part of the seasonal credit line. The business needs enough financial capacity to manage another disruption if conditions worsen.",
+     q:"How should PrairieNorth manage cash and borrowing capacity?",
+     choices:[
+       {label:"Draw more on the seasonal credit line to fund current sales",
+        d:{liq:10,cont:-13,margin:-5,prod:5,cust:5},
+        fb:{risk:"Uses available credit to fund operations and current sales.",tradeoff:"Adds borrowing cost and draws down the seasonal credit line.",res:"Supports today's output, but leaves less room to respond to another shock."}},
+       {label:"Preserve liquidity and hold a contingency reserve",
+        d:{liq:12,cont:15,margin:1,cust:-3},
+        fb:{risk:"Manages financial risk by accepting a manageable risk and preparing a reserve.",tradeoff:"Some spending is held back for now.",res:"Strengthens the buffer to respond and recover if conditions worsen."}},
+       {label:"Transfer part of the risk through insurance or contract terms",
+        d:{cont:10,liq:-6,margin:-3,cust:2},
+        fb:{risk:"Transfers part of the financial consequence through insurance or contract terms.",tradeoff:"Pays a cost now for protection against further loss.",res:"Caps the downside so a further shock is easier to absorb."}},
+       {label:"Spend remaining cash on extra supply to maximize sales",
+        d:{prod:8,cust:8,margin:-8,liq:-18,cont:-16},
+        fb:{risk:"Maximizes current production and sales by buying more supply.",tradeoff:"Uses most remaining cash, leaving little liquidity.",res:"Boosts near-term output, but leaves the business exposed to another disruption."}}
+     ]}
+  ];
+
+  var state={screen:"intro",round:0,metrics:Object.assign({},START),answered:[null,null,null]};
+
+  var app=document.getElementById("app");
+  var dashEl=document.getElementById("dash");
+  var roundsEl=document.getElementById("rounds");
+  var topPill=document.getElementById("topPill");
+
+  function clamp(v){return Math.max(0,Math.min(100,v));}
+
+  function renderDash(){
+    dashEl.innerHTML=METERS.map(function(m){
+      var v=Math.round(state.metrics[m.key]);
+      return '<div class="g '+m.cls+'"><div class="gh"><span class="gi">'+m.icon+'</span>'+m.label+'</div>'+
+        '<div class="val">'+v+'</div><div class="bar"><div class="fill" style="width:'+v+'%"></div></div></div>';
+    }).join("");
+  }
+  function renderRounds(){
+    var cur = state.screen==="intro"?0:(state.screen==="result"?4:state.round+1);
+    roundsEl.innerHTML=ROUNDS.map(function(r,i){
+      var cls="rt";
+      if(state.screen==="result"||i<state.round||(i===state.round&&state.answered[i]))cls+= (i<cur-0 && (state.answered[i]||state.screen==="result"))?" done":"";
+      if(state.screen==="round"&&i===state.round&&!state.answered[i])cls+=" active";
+      if(state.screen==="round"&&i===state.round&&state.answered[i])cls+=" done";
+      var mark=(state.answered[i]||state.screen==="result")?I.dot:(i+1);
+      return '<div class="'+cls+'"><span class="rn">'+((state.answered[i]||state.screen==="result")?I.flag:(i+1))+'</span><span class="lbl">'+r.name+'</span></div>';
+    }).join("");
+    topPill.textContent = state.screen==="result"?"Completed":"Practice Activity";
+  }
+
+  function render(){
+    renderDash();renderRounds();
+    if(state.screen==="intro")return renderIntro();
+    if(state.screen==="result")return renderResult();
+    return renderRound();
+  }
+
+  function renderIntro(){
+    app.innerHTML=
+      '<div class="chead"><span class="eyebrow">'+I.gauge+' Practice Activity</span></div>'+
+      '<div class="cbody">'+
+        '<h2 class="qtext" style="margin-top:10px">A disruption hits PrairieNorth Foods</h2>'+
+        '<p class="hint" style="font-size:14.5px;color:var(--muted)">PrairieNorth Foods is a Minnesota company that grows and processes sweet corn and green beans for grocery and food-service customers across the Midwest. You will make three connected decisions. There is no single right answer. Aim to protect critical commitments while keeping enough capacity to respond and recover.</p>'+
+        '<ul class="il">'+
+          '<li><span class="ic i1">'+I.rain+'</span><div><strong>Round 1: Production</strong><span>Respond to the weather-driven supply shortfall.</span></div></li>'+
+          '<li><span class="ic i2">'+I.store+'</span><div><strong>Round 2: Market and Customers</strong><span>Handle customer commitments and pricing pressure.</span></div></li>'+
+          '<li><span class="ic i3">'+I.bank+'</span><div><strong>Round 3: Financial and Continuity</strong><span>Manage cash, credit, and continuity readiness.</span></div></li>'+
+        '</ul>'+
+        '<div class="note">This is practice. Each choice simply applies its trade-offs to the dashboard and you move on, so you can explore how different decisions play out. Nothing is stored or submitted.</div>'+
+        '<div class="actions"><span class="hint">3 decisions, about 6 to 8 minutes.</span><button class="btn" id="startBtn">Start practice</button></div>'+
+      '</div>';
+    document.getElementById("startBtn").onclick=function(){state.screen="round";state.round=0;render();focusHeading();};
+  }
+
+  function renderRound(){
+    var r=ROUNDS[state.round];
+    var ans=state.answered[state.round];
+    var optsHtml='<div class="opts" role="group" aria-labelledby="qtext">';
+    r.choices.forEach(function(c,ci){
+      var cls="opt",disabled="";
+      if(ans){disabled=" disabled";cls+= (ci===ans.choice)?" chosen":" dim";}
+      optsHtml+='<button class="'+cls+'"'+disabled+' data-ci="'+ci+'"><span class="mk">'+(ans&&ci===ans.choice?I.flag:String.fromCharCode(65+ci))+'</span><span>'+c.label+'</span></button>';
+    });
+    optsHtml+='</div>';
+
+    var fb="";
+    if(ans){
+      var c=r.choices[ans.choice];
+      fb='<div class="feedback show"><div class="fh">'+I.flag+' Decision recorded</div>'+
+        '<div class="frow"><b>Risk</b><span>'+c.fb.risk+'</span></div>'+
+        '<div class="frow"><b>Trade-off</b><span>'+c.fb.tradeoff+'</span></div>'+
+        '<div class="frow"><b>Resilience</b><span>'+c.fb.res+'</span></div>'+
+        '<div class="deltas">'+deltaChips(c.d)+'</div></div>';
+    }
+
+    app.innerHTML=
+      '<div class="chead"><span class="eyebrow '+r.eb+'">'+r.icon+' '+r.title+'</span></div>'+
+      '<div class="cbody">'+
+        '<div class="scenario"><strong>Situation. </strong>'+r.scenario+'</div>'+
+        '<h2 class="qtext" id="qtext" tabindex="-1">'+r.q+'</h2>'+
+        optsHtml+fb+
+        '<div class="actions"><span class="hint">'+(ans?'Review the effects, then continue.':'Choose one option to see its effect.')+'</span>'+
+          '<button class="btn" id="nextBtn"'+(ans?'':' disabled')+'>'+(state.round===2?'See final result':'Next decision')+'</button></div>'+
+      '</div>';
+
+    app.querySelectorAll("button.opt").forEach(function(b){
+      b.addEventListener("click",function(){
+        if(state.answered[state.round])return;
+        var ci=parseInt(b.getAttribute("data-ci"),10);
+        var d=r.choices[ci].d;
+        for(var k in d){if(d.hasOwnProperty(k))state.metrics[k]=clamp(state.metrics[k]+d[k]);}
+        state.answered[state.round]={choice:ci};
+        render();
+        var fbEl=app.querySelector(".feedback");if(fbEl&&fbEl.focus)fbEl.focus();
+      });
+    });
+    document.getElementById("nextBtn").onclick=function(){
+      if(!state.answered[state.round])return;
+      if(state.round===2){state.screen="result";render();focusHeading();}
+      else{state.round++;render();focusHeading();}
+    };
+  }
+
+  function deltaChips(d){
+    return METERS.map(function(m){
+      var val=d[m.key]||0;
+      if(!val)return "";
+      var cls=val>0?"up":"down";var ic=val>0?I.up:I.down;
+      return '<span class="chip '+cls+'">'+ic+' '+m.label.split(" ")[0]+' '+(val>0?"+":"")+val+'</span>';
+    }).join("");
+  }
+
+  function classify(m){
+    if(m.cont>=64 && m.liq>=52 && m.cust>=66) return "res";
+    if(m.cont<46 || m.liq<36) return "risk";
+    return "exp";
+  }
+  function observations(m){
+    var o=[];
+    if(m.cust>=78) o.push("You protected customer commitments through the disruption.");
+    if(m.liq<44) o.push("You leaned on cash and credit, leaving liquidity thin for another disruption.");
+    else if(m.liq>=62) o.push("You preserved liquidity, keeping a buffer if conditions worsen.");
+    if(m.cont>=70) o.push("You kept strong continuity readiness to respond and recover.");
+    else if(m.cont<48) o.push("Continuity readiness is low, so another shock would be hard to absorb.");
+    if(m.margin<55) o.push("Margins took a notable hit from higher replacement costs.");
+    if(m.cust<60) o.push("Delivery shortfalls put customer relationships at risk.");
+    if(o.length<2) o.push("Your decisions balanced immediate production needs with recovery capacity.");
+    return o.slice(0,3);
+  }
+
+  function renderResult(){
+    var m=state.metrics;var cat=classify(m);
+    var V={
+      res:{cls:"res",t:"Resilient Position",d:"The business protected critical commitments while retaining enough operational and financial capacity to respond and recover."},
+      exp:{cls:"exp",t:"Exposed Position",d:"The business maintained some operations but created meaningful weaknesses in areas such as liquidity, margins, or customer commitments."},
+      risk:{cls:"risk",t:"High Continuity Risk",d:"Decisions left the business with limited capacity to absorb another disruption or maintain critical operations."}
+    }[cat];
+    var obs=observations(m);
+    app.innerHTML=
+      '<div class="chead"><span class="eyebrow r3">'+I.flag+' Practice complete</span></div>'+
+      '<div class="cbody">'+
+        '<div class="verdict '+V.cls+'"><div style="font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.9">Final position</div><div class="vt">'+V.t+'</div><div class="vd">'+V.d+'</div></div>'+
+        '<h3 style="margin:18px 0 0;font-size:16px">What your decisions produced</h3>'+
+        '<ul class="obs">'+obs.map(function(x){return '<li><span class="od">'+I.dot+'</span><span>'+x+'</span></li>';}).join("")+'</ul>'+
+        '<div class="note">There is no perfect score. A strong result protects critical commitments while keeping enough liquidity and continuity readiness to absorb another disruption. The dashboard above shows where you ended.</div>'+
+        '<div class="actions" style="justify-content:center"><button class="btn ghost" id="restartBtn">Restart practice</button></div>'+
+      '</div>';
+    document.getElementById("restartBtn").onclick=function(){
+      state.screen="intro";state.round=0;state.metrics=Object.assign({},START);state.answered=[null,null,null];
+      render();focusHeading();
+    };
+  }
+
+  function focusHeading(){var h=document.getElementById("qtext");if(h){try{h.focus();}catch(e){}}}
+
+  render();
+})();
+</script>
+</body>
+</html>
